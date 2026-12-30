@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="theme-color" content="#05060a">
+<title>IRON MAN AR — بدلة ايرون مان بالكاميرا</title>
+<style>
+  :root{
+    --red:#c41e22; --red-hot:#ff5a44; --gold:#f0b02a; --gold-hot:#ffd76e;
+    --ink:#05060a; --paper:#f6f1e6;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--ink);color:var(--paper);
+    font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+    overflow:hidden; -webkit-tap-highlight-color:transparent; overscroll-behavior:none}
+  #stage{position:fixed;inset:0;background:radial-gradient(circle at 50% 40%,#12151d 0%,#05060a 70%)}
+  canvas#view{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+  /* ---------- HUD ---------- */
+  #hud{position:absolute;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));
+    font-family:var(--mono);font-size:clamp(9px,1.05vw,12px);line-height:1.5;
+    color:#ffd76e;background:rgba(6,8,12,.46);border:1px solid rgba(240,176,42,.28);
+    border-radius:10px;padding:7px 10px;min-width:132px;backdrop-filter:blur(6px);
+    text-shadow:0 0 8px rgba(255,180,60,.55);opacity:0;transition:opacity .5s;pointer-events:none;
+    direction:ltr;text-align:left}
+  #hud.on{opacity:1}
+  #hud .k{color:#8fa0b4}
+  #hud .v{color:#ffe9a8}
+  #hud .st{color:#fff;letter-spacing:.5px}
+
+  #hint{position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+    background:rgba(6,8,12,.5);border:1px solid rgba(240,176,42,.3);border-radius:999px;
+    padding:7px 16px;font-size:clamp(11px,1.4vw,14px);color:#ffe9a8;white-space:nowrap;
+    backdrop-filter:blur(6px);opacity:0;transition:opacity .6s;pointer-events:none;
+    box-shadow:0 6px 24px rgba(0,0,0,.45)}
+  #hint.on{opacity:1}
+
+  /* ---------- start screen ---------- */
+  #start{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    padding:18px;background:
+      radial-gradient(ellipse at 50% 0%,rgba(196,30,34,.30),transparent 60%),
+      radial-gradient(ellipse at 50% 100%,rgba(240,176,42,.12),transparent 60%),
+      rgba(4,5,9,.90);backdrop-filter:blur(3px);z-index:5;overflow:auto}
+  #start.hide{display:none}
+  .card{width:min(620px,100%);text-align:center;padding:8px 4px 4px}
+  .ring{width:74px;height:74px;margin:0 auto 12px;border-radius:50%;position:relative;
+    background:radial-gradient(circle,#fff 0%,#ffe9a8 22%,#f0b02a 40%,#c41e22 62%,#2a0a0a 78%);
+    box-shadow:0 0 34px rgba(240,176,42,.55),0 0 70px rgba(196,30,34,.45),inset 0 0 14px rgba(255,255,255,.6);
+    animation:pulse 3.4s ease-in-out infinite}
+  .ring:after{content:"";position:absolute;inset:-9px;border-radius:50%;
+    border:1px solid rgba(240,176,42,.45);border-top-color:rgba(255,255,255,.85)}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+  h1{margin:0 0 4px;font-size:clamp(26px,5.6vw,40px);letter-spacing:.06em;
+    background:linear-gradient(180deg,#fff2cf,#f0b02a 55%,#b8730f);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    font-weight:800}
+  .sub{margin:0 0 18px;color:#cfd6e2;font-size:clamp(13px,1.7vw,16px);line-height:1.6}
+  .sub b{color:#ffd76e}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 auto 18px;max-width:560px}
+  @media (max-width:560px){.grid{grid-template-columns:1fr}}
+  .g{display:flex;align-items:center;gap:9px;text-align:right;background:rgba(255,255,255,.045);
+    border:1px solid rgba(240,176,42,.16);border-radius:11px;padding:9px 11px;font-size:clamp(12px,1.5vw,14px)}
+  .g .ico{font-size:19px;line-height:1;filter:drop-shadow(0 0 6px rgba(240,176,42,.6))}
+  .g .t{color:#fff}
+  .g .e{color:#93a1b5;font-size:11px;font-family:var(--mono)}
+  #go{appearance:none;border:0;cursor:pointer;padding:15px 34px;border-radius:999px;
+    font-size:clamp(15px,2vw,18px);font-weight:800;color:#1a0d05;letter-spacing:.02em;
+    background:linear-gradient(180deg,#ffe9a8,#f0b02a 60%,#cf8b12);
+    box-shadow:0 10px 34px rgba(240,176,42,.42),inset 0 1px 0 rgba(255,255,255,.7);
+    transition:transform .15s ease, box-shadow .2s}
+  #go:active{transform:scale(.97)}
+  #go[disabled]{opacity:.6;cursor:default}
+  .fine{margin:12px 0 0;color:#7f8b9c;font-size:11.5px;line-height:1.6}
+  #err{margin:12px auto 0;max-width:520px;color:#ffb4ab;background:rgba(196,30,34,.14);
+    border:1px solid rgba(196,30,34,.4);border-radius:10px;padding:10px 12px;font-size:12.5px;
+    display:none;line-height:1.6}
+  #err.on{display:block}
+  .boot{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;z-index:6;
+    font-family:var(--mono);color:#ffd76e;font-size:13px;letter-spacing:.08em;display:none}
+  .boot.on{display:block}
+  .boot .bar{width:190px;height:2px;margin:12px auto 0;background:rgba(240,176,42,.2);overflow:hidden;border-radius:2px}
+  .boot .bar i{display:block;height:100%;width:38%;background:linear-gradient(90deg,transparent,#ffd76e,transparent);
+    animation:sweep 1.15s linear infinite}
+  @keyframes sweep{0%{transform:translateX(-100%)}100%{transform:translateX(320%)}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="view"></canvas>
+
+  <div id="hud">
+    <div><span class="k">state </span><span class="st" id="h-status">—</span></div>
+    <div><span class="k">hands </span><span class="v" id="h-hands">0</span><span class="k">  face </span><span class="v" id="h-face">—</span></div>
+    <div><span class="k">fps   </span><span class="v" id="h-fps">0</span><span class="k">  cam </span><span class="v" id="h-cam">—</span></div>
+    <div><span class="k">hand+face landmarker · on-device</span></div>
+  </div>
+
+  <div id="hint">حرّك إيدك قدام الكاميرا</div>
+
+  <div id="start">
+    <div class="card">
+      <div class="ring"></div>
+      <h1>IRON MAN AR</h1>
+      <p class="sub">بدلة ايرون مان على وشك وإيدك — بالكاميرا، <b>جوه المتصفح</b>.<br>مفيش تنزيل، والفيديو مش بيطلع من جهازك.</p>
+      <div class="grid">
+        <div class="g"><span class="ico">🙌</span><span><span class="t">إيدين مفتوحين قصاد بعض</span><br><span class="e">SHIELD · درع</span></span></div>
+        <div class="g"><span class="ico">✌️</span><span><span class="t">إشارة النصر</span><br><span class="e">BOW + RETICLE · قوس وسهم</span></span></div>
+        <div class="g"><span class="ico">✊</span><span><span class="t">قبضة</span><br><span class="e">GAUNTLET · قفاز</span></span></div>
+        <div class="g"><span class="ico">🖐️</span><span><span class="t">كف مفتوح</span><br><span class="e">REPULSOR · ريبلسر</span></span></div>
+        <div class="g"><span class="ico">☝️☝️</span><span><span class="t">سبابتين الاتنين قصاد بعض</span><br><span class="e">FRAME · خوذة على الوش</span></span></div>
+        <div class="g"><span class="ico">📷</span><span><span class="t">اقرب من الكاميرا شوية</span><br><span class="e">إيدك تبان في الكادر</span></span></div>
+      </div>
+      <button id="go">شغّل الكاميرا</button>
+      <div id="err"></div>
+      <p class="fine">لازم تفتح الصفحة من لينك آمن (https) وتدّي إذن الكاميرا.<br>شغّال على الموبايل واللاب.</p>
+    </div>
+  </div>
+
+  <div class="boot" id="boot">LOADING TRACKER<div class="bar"><i></i></div></div>
+</div>
+<script type="module">
+// ============================================================================
+//  IRON MAN AR — browser port of the desktop Python build.
+//  MediaPipe Tasks Vision (HandLandmarker + FaceLandmarker, WASM/GPU) -> canvas.
+//  Everything runs on-device. No uploads.
+// ============================================================================
+
+const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const HAND_MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+const FACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+
+const RED      = [196, 30, 34];
+const RED_HOT  = [255, 90, 68];
+const GOLD     = [240, 176, 42];
+const GOLD_HOT = [255, 215, 110];
+const CORE     = [255, 246, 232];
+const CYAN     = [170, 232, 255];
+const WHITE    = [255, 255, 255];
+const DARK     = [26, 18, 14];
+
+const FINGERS = { index:[5,6,7,8], middle:[9,10,11,12], ring:[13,14,15,16], pinky:[17,18,19,20] };
+const HAND_CONNECTIONS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
+                          [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+
+// face mesh indices used by the helmet (identical to the Python build)
+const FACE_IDX = { forehead:10, chin:152, cheekR:234, cheekL:454, eyeR_out:33, eyeR_in:133,
+                   eyeL_in:362, eyeL_out:263, bridge:168, nose_top:6, nose_tip:1,
+                   mouthR:61, mouthL:291, jawR:172, jawL:397, cheekR2:195, cheekR3:5,
+                   cheekR4:4, noseR:2, noseR2:94, noseL2:331 };
+const FACE_LIST = Object.keys(FACE_IDX).map(k => FACE_IDX[k]);
+
+const HELMET_SHELL = [[-0.50,-1.60],[-0.90,-1.36],[-1.13,-0.92],[-1.22,-0.32],[-1.20,0.24],
+                      [-1.08,0.66],[-0.84,0.96],[-0.44,1.14],[0.0,1.26],[0.44,1.14],
+                      [0.84,0.96],[1.08,0.66],[1.20,0.24],[1.22,-0.32],[1.13,-0.92],
+                      [0.90,-1.36],[0.50,-1.60],[0.0,-1.70]];
+const HELMET_FACE  = [[-0.40,-1.14],[-0.70,-0.82],[-0.79,-0.28],[-0.75,0.26],[-0.58,0.70],
+                      [-0.30,0.94],[0.0,1.02],[0.30,0.94],[0.58,0.70],[0.75,0.26],
+                      [0.79,-0.28],[0.70,-0.82],[0.40,-1.14],[0.0,-1.24]];
+
+const STATUS = {
+  portal:'إطار ← خوذة', shield:'درع', open:'ريبلسر', fist:'قفاز', peace:'قوس وسهم',
+  point:'هات الإيد التانية', thumb:'👍', none:'اعمل حركة'
+};
+
+// ---------------------------------------------------------------- tiny math
+const clamp = (v,a,b) => v<a?a:(v>b?b:v);
+const lerp  = (a,b,t) => a+(b-a)*t;
+const dist  = (p,q) => Math.hypot(p.x-q.x, p.y-q.y);
+const sub   = (p,q) => ({x:p.x-q.x, y:p.y-q.y});
+const unit  = (p) => { const m=Math.hypot(p.x,p.y)||1; return {x:p.x/m, y:p.y/m}; };
+const dot   = (p,q) => p.x*q.x + p.y*q.y;
+const angleAt = (a,b,c) => {
+  const u = sub(a,b), v = sub(c,b);
+  const m = (Math.hypot(u.x,u.y)||1) * (Math.hypot(v.x,v.y)||1);
+  return Math.acos(clamp(dot(u,v)/m, -1, 1)) * 180/Math.PI;
+};
+
+// ---------------------------------------------------------------- colour cache
+const _rgba = new Map();
+function rgba(c, a){
+  const k = c[0]+','+c[1]+','+c[2]+','+(a<0?0:a>1?1:Math.round(a*100)/100);
+  let s = _rgba.get(k);
+  if (!s){ s = 'rgba('+c[0]+','+c[1]+','+c[2]+','+(a<0?0:a>1?1:Math.round(a*100)/100)+')'; _rgba.set(k,s); }
+  return s;
+}
+
+// ---------------------------------------------------------------- canvas fx
+const canvas = document.getElementById('view');
+const ctx = canvas.getContext('2d', { alpha:false, desynchronized:true });
+let CW = 0, CH = 0, DPR = 1;
+
+function resizeCanvas(){
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const cap = (vw < 820) ? 2 : 2;
+  DPR = Math.min(window.devicePixelRatio || 1, cap);
+  CW = Math.round(vw * DPR); CH = Math.round(vh * DPR);
+  canvas.width = CW; canvas.height = CH;
+  canvas.style.width = vw+'px'; canvas.style.height = vh+'px';
+}
+
+function pathOf(pts, closed){
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x, pts[i].y);
+  if (closed) ctx.closePath();
+}
+function fillPoly(pts, col, a){
+  if (a <= 0.004) return;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = rgba(col, a);
+  pathOf(pts, true); ctx.fill();
+}
+function strokePoly(pts, col, a, w, closed){
+  if (a <= 0.004 || w <= 0) return;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.strokeStyle = rgba(col, a);
+  ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  pathOf(pts, closed); ctx.stroke();
+}
+function glowLine(pts, col, a, w, closed){
+  if (a <= 0.004) return;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.strokeStyle = rgba(col, a*0.30); ctx.lineWidth = w*3.4;
+  pathOf(pts, closed); ctx.stroke();
+  ctx.strokeStyle = rgba(col, a*0.95); ctx.lineWidth = w;
+  pathOf(pts, closed); ctx.stroke();
+  ctx.globalCompositeOperation = 'source-over';
+}
+function fillCircle(c, r, col, a){
+  if (a <= 0.004 || r <= 0) return;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = rgba(col, a);
+  ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, 6.283185); ctx.fill();
+}
+function glowCircle(c, r, col, a, w){
+  if (a <= 0.004 || r <= 0) return;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = rgba(col, a*0.32); ctx.lineWidth = w*3.2;
+  ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, 6.283185); ctx.stroke();
+  ctx.strokeStyle = rgba(col, a); ctx.lineWidth = w;
+  ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, 6.283185); ctx.stroke();
+  ctx.globalCompositeOperation = 'source-over';
+}
+function arcPts(c, r, a0, a1, steps, squash){
+  const out = []; squash = squash || 1;
+  for (let i=0;i<=steps;i++){
+    const a = lerp(a0, a1, i/steps);
+    out.push({ x: c.x + Math.cos(a)*r, y: c.y + Math.sin(a)*r*squash });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- smoothing
+// Exponential smoother over a fixed landmark set; snaps when a hand reappears.
+class LandmarkSmoother {
+  constructor(n){ this.n = n; this.pts = null; }
+  reset(){ this.pts = null; }
+  apply(src, alpha){
+    if (!this.pts || this.pts.length !== this.n){
+      this.pts = src.map(p => ({x:p.x, y:p.y}));
+      return this.pts;
+    }
+    const out = this.pts;
+    for (let i=0;i<this.n;i++){
+      out[i].x += (src[i].x - out[i].x) * alpha;
+      out[i].y += (src[i].y - out[i].y) * alpha;
+    }
+    return out;
+  }
+}
+
+class Fade {
+  constructor(up, down){ this.v = 0; this.up = up || 9; this.down = down || 6; }
+  update(target, dt){
+    const rate = target > this.v ? this.up : this.down;
+    this.v += (target - this.v) * (1 - Math.exp(-rate * dt));
+    if (this.v < 0.002) this.v = 0;
+    if (this.v > 0.998) this.v = 1;
+    return this.v;
+  }
+}
+
+// ---------------------------------------------------------------- hand model
+class HandState {
+  constructor(slot){
+    this.slot = slot;
+    this.pts = null;
+    this.smooth = new LandmarkSmoother(21);
+    this.lastSeen = 0;
+    this.fingers = {};
+    this.thumb = false;
+    this.gesture = 'none';
+    this.history = [];
+  }
+  scale(){ return this.pts ? Math.max(1, dist(this.pts[0], this.pts[9])) : 1; }
+  palm(){
+    const p = this.pts, s = {x:0,y:0};
+    for (const i of [0,5,9,13,17]) { s.x += p[i].x; s.y += p[i].y; }
+    return { x: s.x/5, y: s.y/5 };
+  }
+}
+
+function classifyFingers(pts){
+  const scale = Math.max(1, dist(pts[0], pts[9]));
+  const fingers = {};
+  for (const name in FINGERS){
+    const [mcp,pip,,tip] = FINGERS[name];
+    const bend = angleAt(pts[mcp], pts[pip], pts[tip]);
+    const reach = dist(pts[tip], pts[0]) / Math.max(1, dist(pts[pip], pts[0]));
+    fingers[name] = (bend > 140 && reach > 1.02);
+  }
+  const thumbBend = angleAt(pts[2], pts[3], pts[4]);
+  const thumbSpread = dist(pts[4], pts[5]) / scale;
+  return { fingers, thumb: (thumbBend > 140 && thumbSpread > 0.62) };
+}
+
+function singleHandGesture(fingers, thumb){
+  const n = Object.values(fingers).filter(Boolean).length;
+  if (n === 4) return 'open';
+  if (n === 0) return thumb ? 'thumb' : 'fist';
+  if (fingers.index && fingers.middle && !fingers.ring && !fingers.pinky) return 'peace';
+  if (fingers.index && !fingers.middle && !fingers.ring && !fingers.pinky) return 'point';
+  return 'none';
+}
+
+class HandTracker {
+  constructor(){ this.slots = [new HandState(0), new HandState(1)]; this.maxGap = 0.32; }
+  active(now){ return this.slots.filter(h => h.pts && (now - h.lastSeen) <= this.maxGap); }
+
+  update(dets, dt, now){
+    const pairs = [];
+    for (const d of dets){
+      const c = d.center;
+      for (const slot of this.slots){
+        if (!slot.pts){ pairs.push({ cost: (slot.lastSeen === 0 ? 1e9 : 2500), d, slot }); continue; }
+        const dd = dist(c, slot.palm());
+        const gate = 2.2 * slot.scale() + 46;
+        if (dd <= gate) pairs.push({ cost: dd, d, slot });
+      }
+    }
+    pairs.sort((a,b) => a.cost - b.cost);
+    const usedD = new Set(), usedS = new Set();
+    for (const p of pairs){
+      if (usedD.has(p.d) || usedS.has(p.slot)) continue;
+      const snap = !p.slot.pts || (now - p.slot.lastSeen) > 0.2;
+      p.slot.pts = p.slot.smooth.apply(p.d.pts, snap ? 1 : 1 - Math.exp(-22 * dt));
+      p.slot.lastSeen = now;
+      const { fingers, thumb } = classifyFingers(p.slot.pts);
+      p.slot.fingers = fingers; p.slot.thumb = thumb;
+      p.slot.gesture = singleHandGesture(fingers, thumb);
+      // gesture voting over the last few frames keeps a single frame from flipping the effect
+      p.slot.history.push(p.slot.gesture);
+      if (p.slot.history.length > 7) p.slot.history.shift();
+      const counts = {};
+      for (const g of p.slot.history) counts[g] = (counts[g]||0) + 1;
+      let best = p.slot.gesture, bestN = -1;
+      for (const g in counts) if (counts[g] > bestN){ bestN = counts[g]; best = g; }
+      p.slot.gesture = best;
+      usedD.add(p.d); usedS.add(p.slot);
+    }
+    for (const slot of this.slots){
+      if (now - slot.lastSeen > this.maxGap){ slot.pts = null; slot.gesture = 'none'; slot.history.length = 0; slot.smooth.reset(); }
+    }
+    return this.active(now);
+  }
+}
+
+function twoHandGesture(hands){
+  if (hands.length < 2) return { name:null };
+  const a = hands[0], b = hands[1];
+  const mean = 0.5 * (a.scale() + b.scale());
+  const tipGap = dist(a.pts[8], b.pts[8]);
+  const wristGap = dist(a.pts[0], b.pts[0]);
+
+  // frame: both index fingers up, tips close, wrists apart, fingers facing each other
+  if (a.gesture === 'point' && b.gesture === 'point' && tipGap < 2.8*mean && wristGap > 1.2*mean){
+    const fa = unit(sub(a.pts[8], a.pts[0])), fb = unit(sub(b.pts[8], b.pts[0]));
+    const da = unit(sub(b.pts[8], a.pts[0])), db = unit(sub(a.pts[8], b.pts[0]));
+    if (dot(fa, da) > 0.1 && dot(fb, db) > 0.1) return { name:'portal', a, b };
+  }
+  // shield: both palms open, held apart
+  if (a.gesture === 'open' && b.gesture === 'open' && wristGap > 2.0*mean) return { name:'shield', a, b };
+  return { name:null };
+}
+
+// ============================================================================
+//  EFFECTS
+// ============================================================================
+function drawRepulsor(center, radius, t, power){
+  if (power <= 0.01) return;
+  const pulse = 1 + 0.05*Math.sin(t*7);
+  const r = radius * pulse;
+  glowCircle(center, r*1.55, RED, 0.55*power, Math.max(2, r*0.30));
+  glowCircle(center, r*1.12, GOLD, 0.85*power, Math.max(2, r*0.18));
+  strokePoly(arcPts(center, r*1.02, 0, 6.2832, 40), RED, 0.60*power, Math.max(2, r*0.22), true);
+  fillCircle(center, r*0.86, DARK, 0.45*power);
+  glowCircle(center, r*0.80, GOLD, 0.90*power, Math.max(2, r*0.10));
+  for (let i=0;i<12;i++){
+    const a = t*1.4 + i*(Math.PI/6);
+    const p0 = { x:center.x+Math.cos(a)*r*0.92, y:center.y+Math.sin(a)*r*0.92 };
+    const p1 = { x:center.x+Math.cos(a)*r*1.20, y:center.y+Math.sin(a)*r*1.20 };
+    glowLine([p0,p1], GOLD_HOT, 0.85*power, Math.max(1, r*0.05));
+  }
+  fillCircle(center, r*0.58, CYAN, 0.55*power);
+  fillCircle(center, r*0.42, CORE, 0.85*power);
+  glowCircle(center, r*0.50, CORE, 1.25*power, Math.max(1, r*0.10));
+  glowCircle(center, r*0.22, WHITE, 1.6*power, Math.max(1, r*0.16));
+}
+
+function drawGauntlet(hand, t, power){
+  if (power <= 0.01) return;
+  const p = hand.pts, scale = hand.scale();
+  const wrist = p[0];
+  let dirv = unit(sub(p[9], wrist));
+  if (!isFinite(dirv.x) || (dirv.x === 0 && dirv.y === 0)) dirv = {x:0,y:1};
+  const perp = { x:-dirv.y, y:dirv.x };
+  const P = (o,k) => ({ x:o.x+dirv.x*k*scale, y:o.y+dirv.y*k*scale });
+  const Q = (o,k) => ({ x:o.x+perp.x*k*scale, y:o.y+perp.y*k*scale });
+
+  // forearm cuff
+  const back = P(wrist, -0.92);
+  const cuff = [ Q(wrist, 0.40), Q(wrist,-0.40), Q(back,-0.52), Q(back, 0.52) ];
+  fillPoly(cuff, RED, 0.60*power);
+  strokePoly(cuff, GOLD, 0.85*power, Math.max(2, 0.032*scale), true);
+  glowLine([cuff[2],cuff[3]], GOLD_HOT, 0.9*power, Math.max(2, 0.045*scale));
+  const bandA = P(back, 0.22);
+  glowLine([ Q(bandA, 0.47), Q(bandA, -0.47) ], GOLD_HOT, 1.0*power, Math.max(2, 0.05*scale));
+  const bandB = P(wrist, -0.12);
+  glowLine([ Q(bandB, 0.43), Q(bandB, -0.43) ], GOLD_HOT, 0.7*power, Math.max(1, 0.03*scale));
+
+  // back-of-hand plate (convex hull of wrist, thumb base, knuckles)
+  const hullPts = [p[0],p[1],p[2],p[5],p[9],p[13],p[17]];
+  const hull = convexHull(hullPts);
+  fillPoly(hull, RED, 0.62*power);
+  strokePoly(hull, GOLD, 0.9*power, Math.max(2, 0.035*scale), true);
+
+  for (const mcp of [5,9,13,17]){
+    fillCircle(p[mcp], 0.115*scale, GOLD, 0.9*power);
+    glowCircle(p[mcp], 0.115*scale, GOLD_HOT, 0.9*power, Math.max(1, 0.05*scale));
+  }
+  const widths = { index:0.135, middle:0.140, ring:0.130, pinky:0.115 };
+  for (const name in FINGERS){
+    const [mcp,pip,dip,tip] = FINGERS[name];
+    const th = Math.max(2, widths[name]*scale);
+    strokePoly([p[mcp],p[pip]], RED, 0.75*power, th);
+    strokePoly([p[pip],p[dip]], GOLD, 0.75*power, th*0.92);
+    strokePoly([p[dip],p[tip]], GOLD, 0.85*power, th*0.80);
+    glowLine([p[mcp],p[pip],p[dip],p[tip]], GOLD_HOT, 0.55*power, Math.max(1, th*0.22));
+    glowCircle(p[tip], th*0.42, GOLD_HOT, 0.9*power, Math.max(1, th*0.3));
+  }
+  const th = Math.max(2, 0.125*scale);
+  strokePoly([p[1],p[2]], RED, 0.75*power, th);
+  strokePoly([p[2],p[3],p[4]], GOLD, 0.8*power, th*0.85);
+  glowLine([p[1],p[2],p[3],p[4]], GOLD_HOT, 0.5*power, Math.max(1, th*0.22));
+
+  for (const k of [0.28, 0.52]){
+    glowLine([ P(Q(wrist, 0.42), k), P(Q(wrist,-0.42), k) ], GOLD_HOT, 0.75*power, Math.max(1, 0.022*scale));
+  }
+}
+
+function drawReticle(hand, t, power){
+  if (power <= 0.01) return;
+  const p = hand.pts, scale = hand.scale();
+  const anchor = { x:(p[8].x+p[12].x)/2, y:(p[8].y+p[12].y)/2 };
+  let dirv = unit(sub(anchor, p[0]));
+  if (!isFinite(dirv.x) || (dirv.x===0 && dirv.y===0)) dirv = {x:0,y:-1};
+  const side = { x:-dirv.y, y:dirv.x };
+  const baseAng = Math.atan2(dirv.y, dirv.x);
+  const at = (o, ang, r) => ({ x:o.x+Math.cos(ang)*r, y:o.y+Math.sin(ang)*r });
+
+  const bowR = 1.55*scale;
+  const bowC = { x:anchor.x-dirv.x*0.6*scale, y:anchor.y-dirv.y*0.6*scale };
+  const bow = arcPts(bowC, bowR, baseAng-1.02, baseAng+1.02, 34);
+  glowLine(bow, GOLD, 0.85*power, Math.max(2, 0.03*scale));
+  strokePoly(bow, GOLD, 0.55*power, Math.max(2, 0.02*scale));
+  for (let i=0;i<9;i++){
+    const a = baseAng - 1.02 + i*(2.04/8);
+    glowLine([ at(bowC,a,bowR-0.18*scale), at(bowC,a,bowR+0.16*scale) ], GOLD_HOT, 0.7*power, Math.max(1, 0.018*scale));
+  }
+  const s0 = at(bowC, baseAng-1.02, bowR), s1 = at(bowC, baseAng+1.02, bowR);
+  glowLine([s0, { x:anchor.x-dirv.x*0.9*scale, y:anchor.y-dirv.y*0.9*scale }, s1], WHITE, 0.5*power, Math.max(1, 0.016*scale));
+
+  const tail = { x:anchor.x-dirv.x*1.1*scale, y:anchor.y-dirv.y*1.1*scale };
+  const head = { x:anchor.x+dirv.x*2.20*scale, y:anchor.y+dirv.y*2.20*scale };
+  glowLine([tail, head], GOLD_HOT, 1.0*power, Math.max(2, 0.024*scale));
+  for (const s of [-1,1]){
+    const wing = { x:head.x-dirv.x*0.55*scale+side.x*s*0.30*scale,
+                   y:head.y-dirv.y*0.55*scale+side.y*s*0.30*scale };
+    glowLine([head, wing], GOLD_HOT, 1.0*power, Math.max(2, 0.022*scale));
+  }
+  const target = { x:anchor.x+dirv.x*2.75*scale, y:anchor.y+dirv.y*2.75*scale };
+  const rr = 0.40*scale, rot = t*0.9;
+  const diamond = [];
+  for (let i=0;i<4;i++) diamond.push(at(target, rot+i*Math.PI/2, rr));
+  glowLine(diamond, GOLD, 1.0*power, Math.max(2, 0.022*scale), true);
+  for (let i=0;i<4;i++){
+    const a = rot + i*Math.PI/2 + Math.PI/4;
+    glowLine([ at(target,a,rr*1.35), at(target,a,rr*1.95) ], GOLD_HOT, 0.85*power, Math.max(2, 0.02*scale));
+  }
+  glowCircle(target, 0.06*scale, WHITE, 1.4*power, Math.max(1, 0.04*scale));
+}
+
+function drawPortal(hands, t, power){
+  if (power <= 0.01 || hands.length < 2) return;
+  const a = hands[0], b = hands[1];
+  const ia = a.pts[8], ib = b.pts[8], ta = a.pts[4], tb = b.pts[4];
+  const quad = [ta, ia, ib, tb];
+  const sc = a.scale();
+  glowLine(quad, GOLD_HOT, 1.15*power, Math.max(2, 0.03*sc), true);
+  strokePoly(quad, GOLD, 0.75*power, Math.max(1, 0.014*sc), true);
+  for (let i=0;i<4;i++){
+    const p0 = quad[i], p1 = quad[(i+1)%4];
+    for (let k=0;k<6;k++){
+      const f0 = k/6 + (t*0.25)%(1/6), f1 = Math.min(1, f0+0.055);
+      glowLine([ { x:p0.x+(p1.x-p0.x)*f0, y:p0.y+(p1.y-p0.y)*f0 },
+                 { x:p0.x+(p1.x-p0.x)*f1, y:p0.y+(p1.y-p0.y)*f1 } ], WHITE, 0.9*power, Math.max(2, 0.012*sc));
+    }
+  }
+  for (const [tip, scale] of [[ia, a.scale()], [ib, b.scale()]]){
+    const r = 0.42*scale;
+    glowCircle(tip, r*1.25, GOLD, 0.55*power, Math.max(2, r*0.22));
+    for (let k=0;k<3;k++){
+      const a0 = t*1.8 + k*(2*Math.PI/3);
+      glowLine(arcPts(tip, r, a0, a0+1.5, 12), GOLD_HOT, 1.1*power, Math.max(2, r*0.16));
+    }
+    glowCircle(tip, r*0.30, CORE, 1.3*power, Math.max(1, r*0.2));
+  }
+}
+
+function drawArcReactor(center, r, t, power){
+  fillCircle(center, r*1.10, DARK, 0.55*power);
+  glowCircle(center, r*1.02, GOLD, 0.85*power, Math.max(1, r*0.16));
+  glowCircle(center, r*0.92, GOLD, 0.8*power, Math.max(1, r*0.10));
+  for (let i=0;i<10;i++){
+    const a = t*0.6 + i*(2*Math.PI/10);
+    const q = { x:center.x+Math.cos(a)*r*0.62, y:center.y+Math.sin(a)*r*0.62 };
+    fillCircle(q, r*0.13, GOLD_HOT, 0.9*power);
+    glowCircle(q, r*0.13, GOLD_HOT, 0.9*power, Math.max(1, r*0.08));
+  }
+  fillCircle(center, r*0.40, CYAN, 0.75*power);
+  glowCircle(center, r*0.46, CORE, 1.3*power, Math.max(1, r*0.12));
+}
+
+function drawShield(center, radius, t, power){
+  if (power <= 0.01) return;
+  const pulse = 1 + 0.02*Math.sin(t*3.4);
+  const R = radius * pulse;
+  // soft body: a few translucent discs instead of 30 nested circles
+  const g = ctx.createRadialGradient(center.x, center.y, R*0.05, center.x, center.y, R);
+  g.addColorStop(0, rgba(GOLD, 0.018*power));
+  g.addColorStop(0.55, rgba(RED, 0.035*power));
+  g.addColorStop(0.88, rgba(GOLD, 0.055*power));
+  g.addColorStop(1, rgba(GOLD, 0.015*power));
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(center.x, center.y, R, 0, 6.283185); ctx.fill();
+
+  // hex lattice (single pass, cheap)
+  const step = R/5.5, hexr = step*0.58;
+  ctx.strokeStyle = rgba(GOLD, 0.13*power); ctx.lineWidth = Math.max(1, R*0.004);
+  ctx.beginPath();
+  let row = 0;
+  for (let yy=-R; yy<=R; yy+=step*0.86, row++){
+    const off = (row%2) ? step*0.5 : 0;
+    for (let xx=-R+off; xx<=R; xx+=step){
+      if (Math.hypot(xx,yy) > R*0.94) continue;
+      for (let k=0;k<6;k++){
+        const a = Math.PI/3*k + Math.PI/6;
+        const px = center.x+xx+Math.cos(a)*hexr, py = center.y+yy+Math.sin(a)*hexr;
+        if (k===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+      }
+      ctx.closePath();
+    }
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.stroke();
+
+  glowCircle(center, R*0.99, GOLD_HOT, 1.15*power, Math.max(2, R*0.018));
+  glowCircle(center, R*1.03, RED_HOT, 0.55*power, Math.max(2, R*0.045));
+  strokePoly(arcPts(center, R, 0, 6.2832, 60), GOLD, 0.35*power, Math.max(2, R*0.012), true);
+  for (let k=0;k<4;k++){
+    const a0 = -t*0.8 + k*(Math.PI/2);
+    glowLine(arcPts(center, R*0.92, a0, a0+0.85, 20), WHITE, 1.25*power, Math.max(2, R*0.012));
+  }
+  drawArcReactor(center, R*0.20, t, power);
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+// ---------------------------------------------------------------- helmet
+function headFrame(face){
+  const center = { x:(face.forehead.x+face.chin.x)/2, y:(face.forehead.y+face.chin.y)/2 };
+  const eyeR = { x:(face.eyeR_out.x+face.eyeR_in.x)/2, y:(face.eyeR_out.y+face.eyeR_in.y)/2 };
+  const eyeL = { x:(face.eyeL_out.x+face.eyeL_in.x)/2, y:(face.eyeL_out.y+face.eyeL_in.y)/2 };
+  const roll = Math.atan2(eyeL.y-eyeR.y, eyeL.x-eyeR.x);
+  const ex = { x:Math.cos(roll), y:Math.sin(roll) };
+  const ey = { x:-Math.sin(roll), y:Math.cos(roll) };
+  // helmet proportions: width ~1.24x cheek width, height ~1.18x forehead-chin
+  const hw = Math.max(20, 0.50*dist(face.cheekL, face.cheekR));
+  const hh = Math.max(20, 0.40*dist(face.chin, face.forehead));
+  const map = (u,v) => ({ x: center.x + ex.x*(u*hw) + ey.x*(v*hh),
+                          y: center.y + ex.y*(u*hw) + ey.y*(v*hh) });
+  return { center, ex, ey, hw, hh, roll, map };
+}
+
+function drawHelmet(face, t, power){
+  if (power <= 0.01) return;
+  const hf = headFrame(face);
+  const shell = HELMET_SHELL.map(([u,v]) => hf.map(u,v));
+  const plate = HELMET_FACE.map(([u,v]) => hf.map(u,v));
+
+  // shell (gradient red metal)
+  const sg = ctx.createRadialGradient(hf.center.x, hf.center.y - hf.hh*0.55, hf.hw*0.15,
+                                      hf.center.x, hf.center.y + hf.hh*0.2, hf.hw*1.95);
+  sg.addColorStop(0,   'rgba(222,52,44,'+(0.96*power)+')');
+  sg.addColorStop(0.55,'rgba(168,26,28,'+(0.96*power)+')');
+  sg.addColorStop(1,   'rgba(74,10,14,'+(0.96*power)+')');
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = sg;
+  pathOf(shell, true); ctx.fill();
+  strokePoly(shell, GOLD, 0.95*power, Math.max(2, hf.hw*0.05), true);
+  glowLine(shell, GOLD_HOT, 1.0*power, Math.max(2, hf.hw*0.035), true);
+  glowLine(shell, RED_HOT, 0.55*power, Math.max(3, hf.hw*0.09), true);
+
+  // gold faceplate
+  const pg = ctx.createLinearGradient(hf.center.x - hf.hw, hf.center.y - hf.hh, hf.center.x + hf.hw, hf.center.y + hf.hh);
+  pg.addColorStop(0, 'rgba(255,215,110,'+(0.97*power)+')');
+  pg.addColorStop(0.55, 'rgba(214,150,30,'+(0.97*power)+')');
+  pg.addColorStop(1, 'rgba(160,104,16,'+(0.97*power)+')');
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = pg;
+  pathOf(plate, true); ctx.fill();
+  strokePoly(plate, GOLD_HOT, 0.9*power, Math.max(1, hf.hw*0.02), true);
+  // centre ridge
+  glowLine([hf.map(0,-1.42), hf.map(0,-0.30), hf.map(0,0.72)], GOLD_HOT, 0.35*power, Math.max(1, hf.hw*0.012));
+
+  // eye slits aligned to the real eyes
+  for (const [outKey, inKey] of [['eyeR_out','eyeR_in'], ['eyeL_out','eyeL_in']]){
+    const a = face[outKey], b = face[inKey];
+    const m = { x:(a.x+b.x)/2, y:(a.y+b.y)/2 };
+    const w = Math.max(6, 0.5*dist(a,b));
+    const e = unit(sub(b,a));
+    const n = { x:-e.y, y:e.x };
+    const socket = [
+      { x:m.x-e.x*w*1.35-n.x*w*0.85, y:m.y-e.y*w*1.35-n.y*w*0.85 },
+      { x:m.x+e.x*w*1.35-n.x*w*0.95, y:m.y+e.y*w*1.35-n.y*w*0.95 },
+      { x:m.x+e.x*w*1.35+n.x*w*0.80, y:m.y+e.y*w*1.35+n.y*w*0.80 },
+      { x:m.x-e.x*w*1.35+n.x*w*0.75, y:m.y-e.y*w*1.35+n.y*w*0.75 }
+    ];
+    fillPoly(socket, DARK, 0.88*power);
+    const slit = [
+      { x:m.x-e.x*w*1.02-n.x*w*0.26, y:m.y-e.y*w*1.02-n.y*w*0.26 },
+      { x:m.x+e.x*w*0.98-n.x*w*0.02, y:m.y+e.y*w*0.98-n.y*w*0.02 },
+      { x:m.x+e.x*w*0.98+n.x*w*0.14, y:m.y+e.y*w*0.98+n.y*w*0.14 },
+      { x:m.x-e.x*w*1.02+n.x*w*0.22, y:m.y-e.y*w*1.02+n.y*w*0.22 }
+    ];
+    fillPoly(slit, CORE, 0.95*power);
+    glowLine(slit, CYAN, 1.35*power, Math.max(2, w*0.22), true);
+    // brow
+    glowLine([ { x:m.x-e.x*w*1.15-n.x*w*0.62, y:m.y-e.y*w*1.15-n.y*w*0.62 },
+               { x:m.x+e.x*w*1.10-n.x*w*0.24, y:m.y+e.y*w*1.10-n.y*w*0.24 } ], GOLD_HOT, 0.9*power, Math.max(2, w*0.14));
+  }
+
+  // mouth vents
+  const mouth = { x:(face.mouthR.x+face.mouthL.x)/2, y:(face.mouthR.y+face.mouthL.y)/2 };
+  const mw = Math.max(5, 0.32*dist(face.mouthL, face.mouthR));
+  for (let i=0;i<3;i++){
+    const y = mouth.y + (i-1)*mw*0.30;
+    strokePoly([{x:mouth.x-mw*0.55,y},{x:mouth.x+mw*0.55,y}], DARK, 0.85*power, Math.max(2, mw*0.13));
+    glowLine([{x:mouth.x-mw*0.50,y},{x:mouth.x+mw*0.50,y}], GOLD_HOT, 0.5*power, Math.max(1, mw*0.05));
+  }
+
+  // cheek panels + ear discs
+  for (const s of [-1,1]){
+    const cheek = [[s*0.44,0.46],[s*0.74,0.28],[s*0.66,0.74],[s*0.30,0.92]].map(([u,v]) => hf.map(u,v));
+    strokePoly(cheek, GOLD_HOT, 0.85*power, Math.max(1, hf.hw*0.018), true);
+    const ear = hf.map(s*1.16, 0.02);
+    fillCircle(ear, hf.hw*0.14, RED, 0.9*power);
+    strokePoly(arcPts(ear, hf.hw*0.14, 0, 6.2832, 18), GOLD, 0.9*power, Math.max(1, hf.hw*0.03), true);
+    glowCircle(ear, hf.hw*0.10, GOLD_HOT, 0.8*power, Math.max(1, hf.hw*0.025));
+  }
+
+  // forehead crest
+  const crest = [[-0.16,-1.55],[0.0,-1.30],[0.16,-1.55],[0.0,-1.62]].map(([u,v]) => hf.map(u,v));
+  fillPoly(crest, GOLD, 0.85*power);
+  glowLine(crest, GOLD_HOT, 1.0*power, Math.max(1, hf.hw*0.02), true);
+
+  // HUD ring around the head
+  const ringC = { x:hf.center.x + hf.ey.x*(-0.15*hf.hh), y:hf.center.y + hf.ey.y*(-0.15*hf.hh) };
+  const ringR = hf.hw*1.62;
+  for (let k=0;k<4;k++){
+    const a0 = t*0.7 + k*(Math.PI/2);
+    glowLine(arcPts(ringC, ringR, a0, a0+0.9, 22), GOLD, 0.55*power, Math.max(2, hf.hw*0.02));
+  }
+  for (let i=0;i<16;i++){
+    const a = i*(Math.PI/8);
+    const f = (i%4===0) ? 1.10 : 1.07;
+    glowLine([ { x:ringC.x+Math.cos(a)*ringR*1.04, y:ringC.y+Math.sin(a)*ringR*1.04 },
+               { x:ringC.x+Math.cos(a)*ringR*f,    y:ringC.y+Math.sin(a)*ringR*f } ],
+             GOLD_HOT, 0.5*power, Math.max(1, hf.hw*0.012));
+  }
+
+  // power-up scan line
+  if (power < 0.98){
+    const y = hf.center.y + (power-0.5)*hf.hh*3.4;
+    glowLine([ {x:hf.center.x-hf.hw*1.4, y}, {x:hf.center.x+hf.hw*1.4, y} ], CORE, 1.5*(1-power), Math.max(2, hf.hw*0.03));
+  }
+}
+
+// ---------------------------------------------------------------- hand skeleton
+function drawSkeleton(hand, power){
+  const p = hand.pts, sc = hand.scale();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = rgba(CYAN, 0.30*power); ctx.lineWidth = Math.max(1, sc*0.020);
+  ctx.beginPath();
+  for (const [a,b] of HAND_CONNECTIONS){
+    ctx.moveTo(p[a].x, p[a].y); ctx.lineTo(p[b].x, p[b].y);
+  }
+  ctx.stroke();
+  ctx.globalCompositeOperation = 'source-over';
+  for (let i=0;i<21;i++){
+    const big = (i%4===0);
+    fillCircle(p[i], Math.max(1.2, sc*(big?0.028:0.016)), GOLD_HOT, 0.55*power);
+  }
+}
+
+function convexHull(points){
+  const pts = points.slice().sort((a,b) => a.x-b.x || a.y-b.y);
+  if (pts.length < 3) return pts;
+  const cross = (o,a,b) => (a.x-o.x)*(b.y-o.y) - (a.y-o.y)*(b.x-o.x);
+  const lower = [];
+  for (const q of pts){ while (lower.length>=2 && cross(lower[lower.length-2], lower[lower.length-1], q) <= 0) lower.pop(); lower.push(q); }
+  const upper = [];
+  for (let i=pts.length-1;i>=0;i--){ const q = pts[i];
+    while (upper.length>=2 && cross(upper[upper.length-2], upper[upper.length-1], q) <= 0) upper.pop(); upper.push(q); }
+  lower.pop(); upper.pop();
+  return lower.concat(upper);
+}
+
+// ============================================================================
+//  APP
+// ============================================================================
+const video = document.createElement('video');
+video.playsInline = true; video.muted = true; video.autoplay = true;
+video.setAttribute('playsinline',''); video.setAttribute('webkit-playsinline','');
+
+const detect = document.createElement('canvas');
+const dctx = detect.getContext('2d', { alpha:false, willReadFrequently:false });
+let DET_W = 640, DET_H = 360;
+
+const state = {
+  running:false, stream:null,
+  handLm:null, faceLm:null, delegate:'—',
+  tracker:new HandTracker(),
+  facePts:null, faceSmooth:null, faceSeen:0, faceRaw:null,
+  hands:[], two:{name:null},
+  fades:{}, fps:0, detectMs:0, faceEvery:1, frame:0,
+  view:{dx:0,dy:0,dw:0,dh:0},
+  last:0, lastVideoTime:-1, t0:performance.now(),
+  sim:null, status:'—', booted:false, err:null, faceErr:null
+};
+
+const el = {
+  hud: document.getElementById('hud'),
+  status: document.getElementById('h-status'),
+  hands: document.getElementById('h-hands'),
+  face: document.getElementById('h-face'),
+  fps: document.getElementById('h-fps'),
+  cam: document.getElementById('h-cam'),
+  hint: document.getElementById('hint'),
+  start: document.getElementById('start'),
+  go: document.getElementById('go'),
+  err: document.getElementById('err'),
+  boot: document.getElementById('boot')
+};
+
+function showError(msg){
+  el.err.textContent = msg;
+  el.err.classList.add('on');
+}
+
+// ---------------------------------------------------------------- camera
+async function openCamera(){
+  const tries = [
+    { video:{ facingMode:'user', width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:30} }, audio:false },
+    { video:{ facingMode:'user', width:{ideal:960}, height:{ideal:540} }, audio:false },
+    { video:{ facingMode:'user' }, audio:false }
+  ];
+  let lastErr = null;
+  for (const c of tries){
+    try {
+      const s = await navigator.mediaDevices.getUserMedia(c);
+      video.srcObject = s;
+      await video.play();
+      await new Promise(res => {
+        if (video.readyState >= 2) return res();
+        video.onloadedmetadata = () => res();
+      });
+      return s;
+    } catch(e){ lastErr = e; }
+  }
+  throw lastErr || new Error('camera failed');
+}
+
+function sizeDetectCanvas(){
+  const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
+  const target = (window.innerWidth < 820) ? 480 : 640;
+  const w = Math.min(target, vw);
+  DET_W = Math.round(w);
+  DET_H = Math.round(w * vh / vw);
+  detect.width = DET_W; detect.height = DET_H;
+}
+
+// ---------------------------------------------------------------- models
+async function loadModels(){
+  const mod = await import(CDN + '/vision_bundle.mjs');
+  const fileset = await mod.FilesetResolver.forVisionTasks(CDN + '/wasm');
+  const makeHand = (delegate) => mod.HandLandmarker.createFromOptions(fileset, {
+    baseOptions:{ modelAssetPath:HAND_MODEL, delegate },
+    runningMode:'VIDEO', numHands:2,
+    minHandDetectionConfidence:0.5, minHandPresenceConfidence:0.5, minTrackingConfidence:0.5
+  });
+  const makeFace = (delegate) => mod.FaceLandmarker.createFromOptions(fileset, {
+    baseOptions:{ modelAssetPath:FACE_MODEL, delegate },
+    runningMode:'VIDEO', numFaces:1,
+    minFaceDetectionConfidence:0.5, minFacePresenceConfidence:0.5, minTrackingConfidence:0.5,
+    outputFaceBlendshapes:false, outputFacialTransformationMatrixes:false
+  });
+  let hand, face, delegate = 'GPU';
+  try {
+    hand = await makeHand('GPU');
+    face = await makeFace('GPU');
+  } catch(e){
+    delegate = 'CPU';
+    hand = await makeHand('CPU');
+    face = await makeFace('CPU');
+  }
+  state.handLm = hand; state.faceLm = face; state.delegate = delegate;
+}
+
+// ---------------------------------------------------------------- view mapping
+function computeView(){
+  const vw = video.videoWidth || 1280, vh = video.videoHeight || 720;
+  const canvasAspect = CW/CH, videoAspect = vw/vh;
+  let dw, dh;
+  if (videoAspect > canvasAspect){ dh = CH; dw = CH*videoAspect; }
+  else { dw = CW; dh = CW/videoAspect; }
+  state.view = { dx:(CW-dw)/2, dy:(CH-dh)/2, dw, dh };
+}
+// mirrored (selfie) mapping: normalized video coords -> canvas pixels
+function toScreen(nx, ny){
+  const v = state.view;
+  return { x: v.dx + (1-nx)*v.dw, y: v.dy + ny*v.dh };
+}
+
+// ---------------------------------------------------------------- detection
+function runDetection(now, dt){
+  const t0 = performance.now();
+  dctx.drawImage(video, 0, 0, DET_W, DET_H);
+  let res = null;
+  try { res = state.handLm.detectForVideo(detect, now); }
+  catch(e){ state.err = 'hand detect: ' + (e && e.message || e); }
+
+  const dets = [];
+  if (res && res.landmarks){
+    for (const lm of res.landmarks){
+      const pts = lm.map(p => toScreen(p.x, p.y));
+      let cx = 0, cy = 0;
+      for (const k of [0,5,9,13,17]){ cx += pts[k].x; cy += pts[k].y; }
+      dets.push({ pts, center:{ x:cx/5, y:cy/5 } });
+    }
+  }
+  state.hands = state.tracker.update(dets, dt, now/1000);
+
+  if (state.frame % state.faceEvery === 0){
+    let fres = null;
+    try { fres = state.faceLm.detectForVideo(detect, now); }
+    catch(e){ state.faceErr = String((e && e.message) || e); }
+    if (fres && fres.faceLandmarks && fres.faceLandmarks[0]){
+      const raw = fres.faceLandmarks[0];
+      const pts = FACE_LIST.map(i => toScreen(raw[i].x, raw[i].y));
+      const a = 0.62;
+      if (!state.faceSmooth || state.faceSmooth.length !== pts.length) state.faceSmooth = pts;
+      else for (let i=0;i<pts.length;i++){
+        state.faceSmooth[i].x += (pts[i].x - state.faceSmooth[i].x) * a;
+        state.faceSmooth[i].y += (pts[i].y - state.faceSmooth[i].y) * a;
+      }
+      state.faceSeen = now/1000;
+    }
+  }
+  if (state.faceSmooth && (now/1000 - state.faceSeen) > 0.6){ state.faceSmooth = null; }
+
+  const ms = performance.now() - t0;
+  state.detectMs = state.detectMs ? state.detectMs*0.9 + ms*0.1 : ms;
+  if (state.detectMs > 46 && state.faceEvery < 3) state.faceEvery++;
+}
+
+function faceObject(){
+  if (!state.faceSmooth) return null;
+  const o = {};
+  for (let i=0;i<FACE_LIST.length;i++) o[Object.keys(FACE_IDX)[i]] = state.faceSmooth[i];
+  return o;
+}
+
+// ---------------------------------------------------------------- debug poses
+// Used by the automated screenshots: same render path, synthetic landmarks.
+const POSE = {
+  open: [[0,0],[-0.18,0.10],[-0.28,0.26],[-0.34,0.40],[-0.36,0.52],
+         [-0.13,0.44],[-0.14,0.62],[-0.14,0.72],[-0.14,0.82],
+         [0,0.46],[0,0.66],[0,0.78],[0,0.88],
+         [0.13,0.44],[0.14,0.63],[0.14,0.74],[0.14,0.83],
+         [0.25,0.40],[0.27,0.55],[0.28,0.64],[0.29,0.72]],
+  fist: [[0,0],[-0.16,0.10],[-0.24,0.24],[-0.26,0.34],[-0.24,0.42],
+         [-0.12,0.44],[-0.12,0.58],[-0.10,0.50],[-0.09,0.42],
+         [0,0.46],[0,0.60],[0.01,0.50],[0.01,0.42],
+         [0.12,0.44],[0.12,0.57],[0.12,0.48],[0.12,0.40],
+         [0.23,0.40],[0.23,0.50],[0.22,0.43],[0.21,0.36]],
+  peace: [[0,0],[-0.18,0.10],[-0.28,0.26],[-0.34,0.38],[-0.36,0.48],
+          [-0.13,0.44],[-0.14,0.62],[-0.15,0.72],[-0.16,0.84],
+          [0,0.46],[0,0.66],[0,0.78],[0,0.90],
+          [0.13,0.44],[0.13,0.56],[0.12,0.47],[0.12,0.39],
+          [0.25,0.40],[0.25,0.50],[0.24,0.42],[0.23,0.35]],
+  point: [[0,0],[-0.16,0.10],[-0.24,0.24],[-0.26,0.34],[-0.24,0.42],
+          [-0.13,0.44],[-0.14,0.62],[-0.15,0.72],[-0.16,0.84],
+          [0,0.46],[0,0.60],[0.01,0.50],[0.01,0.42],
+          [0.12,0.44],[0.12,0.57],[0.12,0.48],[0.12,0.40],
+          [0.23,0.40],[0.23,0.50],[0.22,0.43],[0.21,0.36]]
+};
+
+function simHand(kind, cx, cy, size, flip){
+  const base = POSE[kind] || POSE.open;
+  const pts = base.map(([u,v]) => ({ x: cx + (flip?-1:1)*u*size, y: cy - v*size }));
+  let px=0, py=0;
+  for (const k of [0,5,9,13,17]){ px += pts[k].x; py += pts[k].y; }
+  const h = new HandState(0);
+  h.pts = pts; h.lastSeen = 1e9; h.gesture = kind;
+  h.palm = () => ({ x:px/5, y:py/5 });
+  h.scale = () => Math.max(1, dist(pts[0], pts[9]));
+  return h;
+}
+
+function simFace(cx, cy, hw, hh){
+  const P = (u,v) => ({ x: cx + u*hw, y: cy + v*hh });
+  return {
+    forehead:P(0,-0.95), chin:P(0,1.02), cheekR:P(-1,0.02), cheekL:P(1,0.02),
+    eyeR_out:P(-0.62,-0.34), eyeR_in:P(-0.20,-0.31), eyeL_in:P(0.20,-0.31), eyeL_out:P(0.62,-0.34),
+    bridge:P(0,-0.16), nose_top:P(0,-0.04), nose_tip:P(0,0.16),
+    mouthR:P(-0.30,0.52), mouthL:P(0.30,0.52), jawR:P(-0.82,0.62), jawL:P(0.82,0.62),
+    cheekR2:P(-0.50,0.30), cheekR3:P(-0.52,-0.50), cheekR4:P(-0.36,-0.56),
+    noseR:P(-0.10,0.10), noseR2:P(-0.22,0.20), noseL2:P(0.22,0.20)
+  };
+}
+
+function applySim(t){
+  const m = state.sim, W = CW, H = CH;
+  const unitS = Math.min(W,H);
+  state.hands = []; state.two = { name:null };
+  if (m.mode === 'open'){ state.hands = [simHand('open', W*0.52, H*0.62, unitS*0.30, false)]; }
+  else if (m.mode === 'fist'){ state.hands = [simHand('fist', W*0.52, H*0.60, unitS*0.30, false)]; }
+  else if (m.mode === 'peace'){ state.hands = [simHand('peace', W*0.50, H*0.66, unitS*0.30, false)]; }
+  else if (m.mode === 'portal'){
+    state.hands = [ simHand('point', W*0.38, H*0.60, unitS*0.26, false),
+                    simHand('point', W*0.62, H*0.60, unitS*0.26, true) ];
+    state.two = { name:'portal' };
+  }
+  else if (m.mode === 'shield'){
+    state.hands = [ simHand('open', W*0.32, H*0.62, unitS*0.26, false),
+                    simHand('open', W*0.68, H*0.62, unitS*0.26, true) ];
+    state.two = { name:'shield' };
+  }
+  const f = simFace(W*0.50, H*0.38, unitS*0.13, unitS*0.17);
+  state.faceSmooth = Object.keys(FACE_IDX).map(k => ({ x:f[k].x, y:f[k].y }));
+  state.faceSeen = 1e9;
+}
+
+// ---------------------------------------------------------------- render
+function fade(key, target, dt){
+  let f = state.fades[key];
+  if (!f){ f = new Fade(9, 6); state.fades[key] = f; }
+  return f.update(target, dt);
+}
+
+function render(t, dt){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.globalCompositeOperation = 'source-over';
+
+  if (state.sim){
+    const g = ctx.createLinearGradient(0,0,0,CH);
+    g.addColorStop(0,'#12161f'); g.addColorStop(1,'#05060a');
+    ctx.fillStyle = g; ctx.fillRect(0,0,CW,CH);
+  } else if (video.readyState >= 2){
+    const v = state.view;
+    ctx.save();
+    ctx.translate(CW, 0); ctx.scale(-1, 1);
+    ctx.drawImage(video, CW - v.dx - v.dw, v.dy, v.dw, v.dh);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = '#05060a'; ctx.fillRect(0,0,CW,CH);
+  }
+
+  // dim + vignette so the effects read on top of any camera
+  ctx.fillStyle = 'rgba(4,6,12,0.30)';
+  ctx.fillRect(0,0,CW,CH);
+  const vg = ctx.createRadialGradient(CW*0.5, CH*0.48, Math.min(CW,CH)*0.28, CW*0.5, CH*0.5, Math.max(CW,CH)*0.78);
+  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,0.55)');
+  ctx.fillStyle = vg; ctx.fillRect(0,0,CW,CH);
+
+  const hands = state.hands;
+  const face = faceObject();
+  const two = state.sim ? state.two : twoHandGesture(hands);
+  const portalOn = two.name === 'portal';
+  const shieldOn = two.name === 'shield';
+  const pf = fade('portal', portalOn ? 1 : 0, dt);
+  const sf = fade('shield', (shieldOn && !portalOn) ? 1 : 0, dt);
+
+  // 1. helmet
+  if (face && pf > 0.01) drawHelmet(face, t, pf);
+
+  // 2. per-hand effects
+  for (const hand of hands){
+    const key = 'h' + hand.slot;
+    drawSkeleton(hand, 0.9);
+    const pRep = fade(key+'rep', (hand.gesture === 'open' && !portalOn && !shieldOn) ? 1 : 0, dt);
+    if (pRep > 0.01) drawRepulsor(hand.palm(), 0.42*hand.scale(), t, pRep);
+    const pG = fade(key+'gau', (hand.gesture === 'fist' && !portalOn) ? 1 : 0, dt);
+    if (pG > 0.01) drawGauntlet(hand, t, pG);
+    const pR = fade(key+'ret', (hand.gesture === 'peace' && !portalOn) ? 1 : 0, dt);
+    if (pR > 0.01) drawReticle(hand, t, pR);
+  }
+
+  // 3. two-hand effects
+  if (pf > 0.01) drawPortal(hands, t, pf);
+  if (sf > 0.01 && hands.length >= 2){
+    const c = { x:(hands[0].palm().x+hands[1].palm().x)/2, y:(hands[0].palm().y+hands[1].palm().y)/2 };
+    const gap = dist(hands[0].palm(), hands[1].palm());
+    const hs = Math.max(hands[0].scale(), hands[1].scale());
+    const cap = 0.42*Math.min(CW, CH);
+    drawShield(c, Math.min(Math.max(gap*0.55, 1.4*hs), 2.7*hs, cap), t, sf);
+  }
+
+  // 4. status
+  let status = 'اعمل حركة';
+  if (portalOn) status = STATUS.portal;
+  else if (shieldOn) status = STATUS.shield;
+  else if (hands.length) status = STATUS[hands[0].gesture] || 'اعمل حركة';
+  else if (face) status = 'هات إيدك في الكادر';
+  state.status = status;
+}
+
+// ---------------------------------------------------------------- HUD
+function updateHud(){
+  el.status.textContent = state.status;
+  el.hands.textContent = state.hands.length;
+  el.face.textContent = state.faceSmooth ? 'ok' : '—';
+  el.fps.textContent = Math.round(state.fps);
+  el.cam.textContent = state.sim ? 'sim' : ((video.videoWidth||0)+'x'+(video.videoHeight||0));
+}
+
+// ---------------------------------------------------------------- loop
+function frame(now){
+  if (!state.running) return;
+  state.raf = requestAnimationFrame(frame);
+  const dt = clamp((now - state.last)/1000 || 0.016, 0.001, 0.2);
+  state.last = now;
+  const t = (now - state.t0)/1000;
+  state.frame++;
+
+  if (state.sim){
+    applySim(t);
+  } else if (video.readyState >= 2 && video.currentTime !== state.lastVideoTime){
+    state.lastVideoTime = video.currentTime;
+    runDetection(now, dt);
+  }
+
+  render(t, dt);
+  state.fps = state.fps ? lerp(state.fps, 1/dt, 0.08) : 1/dt;
+  updateHud();
+}
+
+// ---------------------------------------------------------------- boot
+async function start(){
+  el.go.disabled = true;
+  el.boot.classList.add('on');
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      throw new Error('المتصفح مش بيدعم الكاميرا هنا. جرّب Chrome أو Safari على لينك https.');
+    }
+    state.stream = await openCamera();
+    sizeDetectCanvas();
+    computeView();
+    await loadModels();
+    state.running = true;
+    state.last = performance.now(); state.t0 = performance.now();
+    el.start.classList.add('hide');
+    el.boot.classList.remove('on');
+    el.hud.classList.add('on');
+    el.hint.classList.add('on');
+    setTimeout(() => el.hint.classList.remove('on'), 9000);
+    state.raf = requestAnimationFrame(frame);
+  } catch(e){
+    el.boot.classList.remove('on');
+    el.go.disabled = false;
+    const name = (e && e.name) || '';
+    let msg = 'حصلت مشكلة: ' + ((e && e.message) || e);
+    if (name === 'NotAllowedError') msg = 'الكاميرا مرفوضة. افتح إعدادات المتصفح واسمح بالكاميرا لهذا الموقع، وبعدين جرّب تاني.';
+    else if (name === 'NotFoundError') msg = 'مفيش كاميرا متاحة على الجهاز ده.';
+    else if (location.protocol !== 'https:' && location.hostname !== 'localhost')
+      msg = 'الكاميرا بتشتغل بس على لينك آمن https. افتح الصفحة من لينك GitHub Pages.';
+    showError(msg);
+    state.err = msg;
+  }
+}
+
+el.go.addEventListener('click', start);
+window.addEventListener('resize', () => {
+  resizeCanvas(); computeView();
+  if (!state.sim) sizeDetectCanvas();
+});
+window.addEventListener('orientationchange', () => setTimeout(() => { resizeCanvas(); computeView(); }, 300));
+
+resizeCanvas();
+computeView();
+
+// small debug surface (used by the automated tests; harmless in normal use)
+window.__im = {
+  state,
+  status: () => state.status,
+  gesture: () => (state.hands[0] ? state.hands[0].gesture : null),
+  sim: (mode) => { state.sim = mode ? { mode } : null; },
+  boot: async () => { state.running = true; state.last = performance.now(); state.t0 = performance.now();
+                      el.start.classList.add('hide'); el.hud.classList.add('on');
+                      if (!state.sim) sizeDetectCanvas();
+                      state.raf = requestAnimationFrame(frame); },
+  err: () => state.err,
+  faceErr: () => state.faceErr
+};
+</script>
+</body>
+</html>
